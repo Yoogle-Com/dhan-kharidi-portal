@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>अब तक धान खरीदी रिपोर्ट पोर्टल | Yoogle.com</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- PDF.js for 75% Zoom Ab Tak PDF Extraction -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- SheetJS for Branch & HO Excel Export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Chart.js for HO 360° Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- Top Header with Brand Name & Logo -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-box">
+        <div class="brand-logo-wrap" title="Yoogle.com">
+          <img src="assets/yoogle-logo.png" alt="Yoogle.com Logo" class="brand-logo-img" />
+        </div>
+        <div class="brand-text">
+          <div class="brand-name" id="headerBrandName">YOOGLE.COM <span class="brand-sub">• Yugal Verma | Mob: 6263777500</span></div>
+          <div class="bank-name" id="headerBankTitle">जिला सहकारी केंद्रीय बैंक मर्यादित रायपुर छ.ग.</div>
+        </div>
+      </div>
+
+      <div class="header-user hidden" id="headerUserBar">
+        <span class="user-pill" id="activeUserPill">समिति: -</span>
+        <button type="button" class="btn btn-light btn-sm" id="logoutBtn">लॉगआउट</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+
+    <!-- ==================== 1. LOGIN SCREEN ==================== -->
+    <section id="loginView" class="login-wrapper">
+      <div class="login-card">
+        <div class="login-hero">
+          <h1>जिला सहकारी केंद्रीय बैंक मर्यादित रायपुर छ.ग.</h1>
+          <p>अब तक धान खरीदी रिपोर्ट पोर्टल समिति वार (2026-27)</p>
+        </div>
+
+        <div class="login-body">
+          <div class="tabs">
+            <button type="button" class="tab-btn active" data-tab="pacsLoginTab">समिति (PACS)</button>
+            <button type="button" class="tab-btn" data-tab="branchLoginTab">ब्रांच डैशबोर्ड</button>
+            <button type="button" class="tab-btn" data-tab="hoLoginTab">HO रायपुर</button>
+          </div>
+
+          <div id="loginError" class="alert alert-danger hidden"></div>
+
+          <!-- PACS Login Form -->
+          <form id="pacsLoginForm">
+            <div class="form-group">
+              <label for="pacsBranchSelect">ब्रांच (शाखा) चुनें</label>
+              <select id="pacsBranchSelect" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label for="pacsSelect">समिति (PACS) का नाम चुनें</label>
+              <select id="pacsSelect" class="form-control" required>
+                <option value="">-- समिति चुनें --</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="pacsPassword">समिति का यूनिक पासवर्ड (या मास्टर पिन)</label>
+              <input type="password" id="pacsPassword" class="form-control" placeholder="पासवर्ड दर्ज करें" required />
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%; padding:12px; font-size:15.5px;">समिति पोर्टल खोलें</button>
+          </form>
+
+          <!-- Branch Dashboard Login Form -->
+          <form id="branchLoginForm" class="hidden">
+            <div class="form-group">
+              <label for="branchLoginSelect">ब्रांच (शाखा) चुनें</label>
+              <select id="branchLoginSelect" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label for="branchPassword">ब्रांच ऑपरेटर यूनिक पासवर्ड (या मास्टर पिन)</label>
+              <input type="password" id="branchPassword" class="form-control" placeholder="ब्रांच पासवर्ड दर्ज करें" required />
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%; padding:12px; font-size:15.5px;">ब्रांच डैशबोर्ड खोलें</button>
+          </form>
+
+          <!-- HO Raipur Dashboard Login Form -->
+          <form id="hoLoginForm" class="hidden">
+            <div class="form-group">
+              <label for="hoPassword">HO रायपुर अधिकारी पासवर्ड (या मास्टर पिन)</label>
+              <input type="password" id="hoPassword" class="form-control" placeholder="HO पासवर्ड दर्ज करें" required />
+            </div>
+            <button type="submit" class="btn btn-success" style="width:100%; padding:12px; font-size:15.5px;">🏛️ HO 360° डैशबोर्ड खोलें</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. PACS DATA ENTRY VIEW ==================== -->
+    <section id="pacsView" class="hidden">
+      <!-- Top Bar with PACS Name + Date Picker + Saved PDF View -->
+      <div class="top-toolbar">
+        <div class="pacs-banner">
+          <span class="pacs-badge" id="pacsHeaderName">समिति: -</span>
+          <span id="pacsSyncBadge" class="badge badge-success hidden">डेटा सेव है</span>
+          <button type="button" class="btn btn-warning btn-sm hidden" id="pacsViewPdfBtn">📄 सेव PDF देखें / प्रिंट करें</button>
+        </div>
+
+        <div class="date-picker-box">
+          <label for="entryDate" style="font-weight:700; font-size:14px;">रिपोर्ट दिनांक चुनें:</label>
+          <input type="date" id="entryDate" required />
+          <button type="button" class="btn btn-outline btn-sm" id="loadBackDateBtn">पुरानी तारीख देखें</button>
+        </div>
+      </div>
+
+      <!-- TWO NEW EXPENSE RECEIPT MODULES (Security/Storage & Contingent) -->
+      <div class="expense-grid">
+        <!-- 1. सुरक्षा व भंडारण व्यय राशि प्राप्त -->
+        <div class="expense-card">
+          <div class="expense-card-head">
+            <h3>🛡️ सुरक्षा व भंडारण व्यय राशि प्राप्त</h3>
+            <span class="expense-total-pill" id="secExpTotalBadge">कुल: ₹ 0.00</span>
+          </div>
+          <div class="expense-card-body">
+            <div class="expense-input-row">
+              <input type="number" step="0.01" id="secExpAmount" class="form-control" placeholder="राशि (₹)" />
+              <input type="date" id="secExpDate" class="form-control" />
+              <button type="button" class="btn btn-primary btn-sm" id="addSecExpBtn">➕ जोड़ें (Add)</button>
+            </div>
+            <div class="expense-list" id="secExpList">
+              <div style="padding:10px; text-align:center; font-size:12.5px; color:var(--text-muted);">अभी कोई प्रविष्टि नहीं</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. प्रासंगिक व्यय राशि प्राप्त -->
+        <div class="expense-card">
+          <div class="expense-card-head">
+            <h3>💼 प्रासंगिक व्यय राशि प्राप्त</h3>
+            <span class="expense-total-pill" id="contExpTotalBadge">कुल: ₹ 0.00</span>
+          </div>
+          <div class="expense-card-body">
+            <div class="expense-input-row">
+              <input type="number" step="0.01" id="contExpAmount" class="form-control" placeholder="राशि (₹)" />
+              <input type="date" id="contExpDate" class="form-control" />
+              <button type="button" class="btn btn-primary btn-sm" id="addContExpBtn">➕ जोड़ें (Add)</button>
+            </div>
+            <div class="expense-list" id="contExpList">
+              <div style="padding:10px; text-align:center; font-size:12.5px; color:var(--text-muted);">अभी कोई प्रविष्टि नहीं</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Two Fast Auto-Fill Import Methods -->
+      <div class="import-grid">
+        <div class="import-card">
+          <h3>📋 तरीका 1: Ctrl+A &amp; Ctrl+C → Ctrl+V ऑटो-फिल</h3>
+          <p>धान खरीदी सॉफ्टवेयर में "अब तक धान खरीदी रिपोर्ट" खोलें, <strong>Ctrl+A</strong> और <strong>Ctrl+C</strong> दबाएँ, फिर नीचे बटन दबाकर पेस्ट करें।</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:auto;">
+            <button type="button" class="btn btn-primary" id="clipboardPasteBtn">Ctrl+V पेस्ट करें (ऑटो-फिल)</button>
+            <button type="button" class="btn btn-outline btn-sm" id="openPasteModalBtn">मैनुअल पेस्ट बॉक्स खोलें</button>
+          </div>
+        </div>
+
+        <div class="import-card">
+          <h3>📄 तरीका 2: 75% Zoom PDF फाइल अपलोड (Drive में भी सेव होगी)</h3>
+          <p>सॉफ्टवेयर से <strong>75% Zoom</strong> पर सेव की गई अब तक रिपोर्ट PDF अपलोड करें — डेटा भरने के साथ PDF फाइल भी सेव हो जाएगी।</p>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:auto;">
+            <input type="file" id="pdfUploadInput" accept="application/pdf,.pdf" class="form-control" style="max-width:280px; padding:6px;" />
+            <span id="pdfStatusText" style="font-size:12.5px; font-weight:600; color:var(--primary);"></span>
+          </div>
+        </div>
+      </div>
+
+      <div id="pacsFormAlert" class="alert hidden"></div>
+
+      <form id="pacsReportForm">
+        <!-- Basic Metadata -->
+        <div class="card">
+          <div class="section-title">
+            <span>अब तक की धान खरीदी का विवरण (2026-27)</span>
+            <span style="font-size:13px; color:var(--text-muted);">कृपया डेटा सेव करने से पहले एक बार जाँच लें</span>
+          </div>
+          <div class="fin-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+            <div class="form-group" style="margin:0;">
+              <label for="metaDistrict">जिला</label>
+              <input type="text" id="metaDistrict" class="form-control" value="रायपुर" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="metaSamiti">समिति का नाम</label>
+              <input type="text" id="metaSamiti" class="form-control" readonly />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="metaCenter">उपार्जन केंद्र का नाम</label>
+              <input type="text" id="metaCenter" class="form-control" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Table 1: Paddy Procurement & Stock -->
+        <div class="card">
+          <div class="section-title">
+            <span>1. धान खरीदी एवं स्टॉक विवरण (मात्रा क्विंटल में)</span>
+            <button type="button" class="btn btn-outline btn-sm" id="autoCalcTable1Btn">योग ऑटो-कैलकुलेट करें</button>
+          </div>
+          <div class="table-responsive">
+            <table class="report-table" id="table1Grid">
+              <thead>
+                <tr>
+                  <th>क्र.</th>
+                  <th>विवरण</th>
+                  <th>मोटा</th>
+                  <th>पतला</th>
+                  <th>सरना</th>
+                  <th>योग</th>
+                </tr>
+              </thead>
+              <tbody id="table1Body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Points 1 to 8: Financial & Farmer Summary -->
+        <div class="card">
+          <div class="section-title"><span>2. राशि, ऋण वसूली एवं किसान विवरण (बिंदु 1 से 8)</span></div>
+          <div class="fin-grid" id="finSummaryGrid"></div>
+        </div>
+
+        <!-- Point 9: Bardana Details (Total) -->
+        <div class="card">
+          <div class="section-title"><span>9. बारदाना विवरण (खरीदी में उपयोग + जारी किये गये खाली बारदाने + वापस किये गए पी.डी.एस. बारदाने)</span></div>
+          <div class="table-responsive">
+            <table class="report-table" id="table9Grid">
+              <thead>
+                <tr>
+                  <th rowspan="2">क्र.</th>
+                  <th rowspan="2">बारदाना विवरण</th>
+                  <th colspan="5">खरीद वर्षवार नये जूट बारदाने</th>
+                  <th colspan="2">मिलर से</th>
+                  <th rowspan="2">सोसायटी का</th>
+                  <th rowspan="2">किसान से</th>
+                  <th rowspan="2">पी.डी.एस</th>
+                  <th rowspan="2">अन्य</th>
+                  <th rowspan="2">योग</th>
+                </tr>
+                <tr>
+                  <th>कॉलम 1 (-)</th>
+                  <th>कॉलम 2 (-)</th>
+                  <th>25-26</th>
+                  <th>26-27</th>
+                  <th>कुल बारदाने</th>
+                  <th>पुराना</th>
+                  <th>एक भर्ती जूट</th>
+                </tr>
+              </thead>
+              <tbody id="table9Body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Point 10: Bardana Details (Procurement Use) -->
+        <div class="card">
+          <div class="section-title"><span>10. बारदाना विवरण (खरीदी में उपयोग)</span></div>
+          <div class="table-responsive">
+            <table class="report-table" id="table10Grid">
+              <thead>
+                <tr>
+                  <th rowspan="2">क्र.</th>
+                  <th rowspan="2">बारदाना विवरण</th>
+                  <th colspan="5">खरीद वर्षवार नये जूट बारदाने</th>
+                  <th colspan="2">मिलर से</th>
+                  <th rowspan="2">सोसायटी का</th>
+                  <th rowspan="2">किसान से</th>
+                  <th rowspan="2">पी.डी.एस</th>
+                  <th rowspan="2">अन्य</th>
+                  <th rowspan="2">योग</th>
+                </tr>
+                <tr>
+                  <th>कॉलम 1 (-)</th>
+                  <th>कॉलम 2 (-)</th>
+                  <th>25-26</th>
+                  <th>26-27</th>
+                  <th>कुल बारदाने</th>
+                  <th>पुराना</th>
+                  <th>एक भर्ती जूट</th>
+                </tr>
+              </thead>
+              <tbody id="table10Body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Save & Reset Bar -->
+        <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <button type="button" class="btn btn-outline" id="clearFormBtn">फॉर्म खाली करें</button>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="submit" class="btn btn-success" id="saveReportBtn" style="padding:12px 28px; font-size:15.5px;">
+              ✅ डेटा एवं PDF कन्फर्म व सेव करें
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- ==================== 3. BRANCH OPERATOR DASHBOARD ==================== -->
+    <section id="branchView" class="hidden">
+      <div class="top-toolbar">
+        <div class="pacs-banner">
+          <span class="pacs-badge" id="branchHeaderTitle">🏦 ब्रांच लाइव डैशबोर्ड</span>
+          <span id="branchManagerPill" class="user-pill" style="background:var(--primary-light); color:var(--primary-dark); border-color:#93c5fd;">प्रबंधक: -</span>
+          <span id="cloudStatusBadge" class="badge badge-success">लोकल + क्लाउड सिंक</span>
+        </div>
+
+        <div class="date-picker-box">
+          <label for="dashboardDate" style="font-weight:700; font-size:14px;">दिनांक:</label>
+          <input type="date" id="dashboardDate" />
+          <button type="button" class="btn btn-outline btn-sm" id="refreshDashboardBtn">🔄 रिफ्रेश</button>
+          <button type="button" class="btn btn-primary btn-sm" id="viewBranchPacsPasswordsBtn">🔑 समिति पासवर्ड देखें</button>
+          <button type="button" class="btn btn-outline btn-sm" id="editBranchMgrBtn">👤 प्रबंधक अपडेट</button>
+          <button type="button" class="btn btn-success btn-sm" id="exportExcelBtn">📊 Excel Export (HO Mail)</button>
+          <button type="button" class="btn btn-warning btn-sm" id="openSheetSettingsBtn">⚙️ Google Sheet/Drive लिंक</button>
+        </div>
+      </div>
+
+      <!-- Summary KPIs -->
+      <div class="stats-row" id="dashboardStats"></div>
+
+      <!-- 12 PACS Submission Status -->
+      <div class="card">
+        <div class="section-title">
+          <span>समिति वार अपलोड स्थिति (किसने अपलोड किया / किसने नहीं किया)</span>
+          <span id="statusDateLabel" style="font-size:13px; color:var(--text-muted);"></span>
+        </div>
+        <div class="pacs-status-grid" id="pacsStatusGrid"></div>
+      </div>
+
+      <!-- Consolidated PACS-wise Table -->
+      <div class="card">
+        <div class="section-title">
+          <span>समिति वार अब तक धान खरीदी एवं व्यय राशि सारांश रिपोर्ट</span>
+        </div>
+        <div class="table-responsive">
+          <table class="report-table" id="branchSummaryTable">
+            <thead>
+              <tr>
+                <th>क्र.</th>
+                <th>समिति का नाम</th>
+                <th>स्थिति</th>
+                <th>मोटा (क्वि.)</th>
+                <th>पतला (क्वि.)</th>
+                <th>सरना (क्वि.)</th>
+                <th>कुल खरीदी (क्वि.)</th>
+                <th>कुल राशि (₹)</th>
+                <th>ऋण वसूली (₹)</th>
+                <th>शुद्ध भुगतान (₹)</th>
+                <th>किसान</th>
+                <th>उपलब्ध बारदाना</th>
+                <th>सुरक्षा व भंडारण व्यय (₹)</th>
+                <th>प्रासंगिक व्यय (₹)</th>
+                <th>कार्रवाई / PDF</th>
+              </tr>
+            </thead>
+            <tbody id="branchSummaryBody"></tbody>
+            <tfoot id="branchSummaryFoot"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. HO RAIPUR 360° MASTER DASHBOARD ==================== -->
+    <section id="hoView" class="hidden">
+      <div class="top-toolbar">
+        <div class="pacs-banner">
+          <span class="pacs-badge">🏛️ HO रायपुर 360° मास्टर डैशबोर्ड (जिला रायपुर)</span>
+          <span id="hoCloudBadge" class="badge badge-success">लाइव</span>
+        </div>
+
+        <div class="date-picker-box">
+          <label for="hoDate" style="font-weight:700; font-size:14px;">दिनांक:</label>
+          <input type="date" id="hoDate" />
+          <button type="button" class="btn btn-outline btn-sm" id="hoRefreshBtn">🔄 रिफ्रेश</button>
+          <button type="button" class="btn btn-primary btn-sm" id="hoViewAllPasswordsBtn">🔑 सभी शाखा व समिति पासवर्ड</button>
+          <button type="button" class="btn btn-success btn-sm" id="hoExportExcelBtn">📊 जिला Excel Export</button>
+          <button type="button" class="btn btn-warning btn-sm" id="hoSheetSettingsBtn">⚙️ Google लिंक</button>
+        </div>
+      </div>
+
+      <!-- 360° Filters -->
+      <div class="filter-360-bar">
+        <div class="form-group" style="margin:0;">
+          <label for="hoBranchFilter">शाखा फ़िल्टर (360°)</label>
+          <select id="hoBranchFilter" class="form-control">
+            <option value="all">सभी 14 शाखाएँ (जिला रायपुर)</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label for="hoStatusFilter">अपलोड स्थिति</label>
+          <select id="hoStatusFilter" class="form-control">
+            <option value="all">सभी (Uploaded + Pending)</option>
+            <option value="uploaded">केवल अपलोड (Uploaded)</option>
+            <option value="pending">केवल बाकी (Pending)</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label for="hoSearchInput">समिति / शाखा खोजें</label>
+          <input type="text" id="hoSearchInput" class="form-control" placeholder="नाम लिखकर खोजें..." />
+        </div>
+        <div>
+          <button type="button" class="btn btn-outline" id="hoResetFilterBtn" style="width:100%;">फ़िल्टर रीसेट करें</button>
+        </div>
+      </div>
+
+      <!-- District KPIs -->
+      <div class="stats-row" id="hoKpiStats"></div>
+
+      <!-- Analytics Charts -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h4>📊 शाखा-वार धान खरीदी तुलना (क्विंटल में)</h4>
+          <div class="chart-wrap"><canvas id="hoBranchBarChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h4>✅ जिला अपलोड प्रगति (149 समितियाँ)</h4>
+          <div class="chart-wrap"><canvas id="hoUploadPieChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h4>🌾 किस्म-वार खरीदी (मोटा / पतला / सरना)</h4>
+          <div class="chart-wrap"><canvas id="hoVarietyChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- 14 Branch Cards -->
+      <div class="card">
+        <div class="section-title">
+          <span>🏢 सभी 14 शाखाओं के लाइव कार्ड (फ़िल्टर करने के लिए किसी भी शाखा पर क्लिक करें)</span>
+          <span id="hoSelectedBranchLabel" style="font-size:13px; color:var(--primary);"></span>
+        </div>
+        <div class="branch-cards-grid" id="hoBranchCardsGrid"></div>
+      </div>
+
+      <!-- Full 360° Consolidated PACS Table -->
+      <div class="card">
+        <div class="section-title">
+          <span>📋 जिला रायपुर — समिति-वार 360° लाइव रिपोर्ट तालिका</span>
+          <span id="hoTableCountLabel" style="font-size:13px; color:var(--text-muted);"></span>
+        </div>
+        <div class="table-responsive">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>क्र.</th>
+                <th>शाखा</th>
+                <th>शाखा प्रबंधक / मो.</th>
+                <th>समिति (PACS)</th>
+                <th>स्थिति</th>
+                <th>मोटा (क्वि.)</th>
+                <th>पतला (क्वि.)</th>
+                <th>सरना (क्वि.)</th>
+                <th>कुल खरीदी (क्वि.)</th>
+                <th>कुल राशि (₹)</th>
+                <th>ऋण वसूली (₹)</th>
+                <th>शुद्ध भुगतान (₹)</th>
+                <th>किसान</th>
+                <th>उपलब्ध बारदाना</th>
+                <th>सुरक्षा व्यय (₹)</th>
+                <th>प्रासंगिक व्यय (₹)</th>
+                <th>कार्रवाई / PDF</th>
+              </tr>
+            </thead>
+            <tbody id="hoSummaryBody"></tbody>
+            <tfoot id="hoSummaryFoot"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer on Every Page -->
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <div class="footer-left">
+        © 2026-27 जिला सहकारी केंद्रीय बैंक मर्यादित रायपुर छ.ग. • अब तक धान खरीदी पोर्टल
+      </div>
+      <div class="footer-brand">
+        <img src="assets/yoogle-logo.png" alt="Yoogle.com" class="footer-logo-img" />
+        <span>Powered by <a href="https://yoogle.com" target="_blank" rel="noopener">Yoogle.com</a> • Yugal Verma | Mob: <a href="tel:6263777500">6263777500</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal: Manual Paste Box -->
+  <div class="modal-backdrop" id="pasteModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>📋 रिपोर्ट टेक्स्ट यहाँ पेस्ट करें (Ctrl+V)</h3>
+        <button type="button" class="btn btn-outline btn-sm" data-close="pasteModal">बंद करें</button>
+      </div>
+      <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">
+        धान खरीदी सॉफ्टवेयर में Ctrl+A और Ctrl+C करने के बाद नीचे बॉक्स में क्लिक करके <strong>Ctrl+V</strong> दबाएँ और "डेटा भरें" पर क्लिक करें।
+      </p>
+      <textarea id="manualPasteTextarea" class="form-control" rows="10" placeholder="यहाँ Ctrl+V करें..."></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:14px;">
+        <button type="button" class="btn btn-primary" id="applyManualPasteBtn">फॉर्म में डेटा भरें</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: View PACS Report Details -->
+  <div class="modal-backdrop" id="viewReportModal">
+    <div class="modal-box" style="max-width:960px;">
+      <div class="modal-header">
+        <h3 id="viewModalTitle">समिति रिपोर्ट विवरण</h3>
+        <button type="button" class="btn btn-outline btn-sm" data-close="viewReportModal">बंद करें</button>
+      </div>
+      <div id="viewModalContent"></div>
+    </div>
+  </div>
+
+  <!-- Modal: PDF Viewer & Print -->
+  <div class="modal-backdrop" id="pdfViewerModal">
+    <div class="modal-box" style="max-width:1000px; height:90vh; display:flex; flex-direction:column;">
+      <div class="modal-header">
+        <h3 id="pdfViewerTitle">📄 अपलोड की गई PDF रिपोर्ट</h3>
+        <div style="display:flex; gap:8px;">
+          <a id="pdfDownloadLink" href="#" target="_blank" download="report.pdf" class="btn btn-success btn-sm">⬇️ डाउनलोड / प्रिंट</a>
+          <button type="button" class="btn btn-outline btn-sm" data-close="pdfViewerModal">बंद करें</button>
+        </div>
+      </div>
+      <iframe id="pdfViewerFrame" style="flex:1; width:100%; border:1px solid #cbd5e1; border-radius:8px;"></iframe>
+    </div>
+  </div>
+
+  <!-- Modal: Google Sheets & Drive Sync Settings -->
+  <div class="modal-backdrop" id="sheetSettingsModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>⚙️ Google Sheet व Drive लाइव सिंक सेटिंग</h3>
+        <button type="button" class="btn btn-outline btn-sm" data-close="sheetSettingsModal">बंद करें</button>
+      </div>
+      <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:12px;">
+        सभी समितियों का डेटा Google Sheet में और अपलोड की गई PDF फाइलें Google Drive में सेव करने के लिए अपनी Google Apps Script Web App URL यहाँ पेस्ट करें।
+      </p>
+      <div class="form-group">
+        <label for="googleScriptUrlInput">Google Apps Script Web App URL</label>
+        <input type="url" id="googleScriptUrlInput" class="form-control" placeholder="https://script.google.com/macros/s/...../exec" />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" class="btn btn-primary" id="saveSheetSettingsBtn">सेटिंग सेव करें</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Branch PACS Passwords -->
+  <div class="modal-backdrop" id="pacsPasswordModal">
+    <div class="modal-box" style="max-width:700px;">
+      <div class="modal-header">
+        <h3 id="pacsPwdModalTitle">🔑 समिति (PACS) लॉगिन पासवर्ड सूची</h3>
+        <button type="button" class="btn btn-outline btn-sm" data-close="pacsPasswordModal">बंद करें</button>
+      </div>
+      <div id="pacsPwdModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Branch Manager Name & Mobile -->
+  <div class="modal-backdrop" id="branchMgrModal">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="modal-header">
+        <h3 id="mgrModalTitle">👤 शाखा प्रबंधक विवरण अपडेट</h3>
+        <button type="button" class="btn btn-outline btn-sm" data-close="branchMgrModal">बंद करें</button>
+      </div>
+      <div class="form-group">
+        <label for="mgrNameInput">शाखा प्रबंधक का नाम</label>
+        <input type="text" id="mgrNameInput" class="form-control" placeholder="प्रबंधक का नाम लिखें" />
+      </div>
+      <div class="form-group">
+        <label for="mgrMobileInput">मोबाइल नंबर</label>
+        <input type="tel" id="mgrMobileInput" class="form-control" placeholder="10 अंकों का मोबाइल नंबर" />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" class="btn btn-primary" id="saveBranchMgrBtn">सेव करें</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: HO All Branches & PACS Passwords Directory -->
+  <div class="modal-backdrop" id="hoAllPasswordsModal">
+    <div class="modal-box" style="max-width:980px;">
+      <div class="modal-header">
+        <h3>🔐 HO एडमिन — सभी 14 शाखाओं एवं समितियों के पासवर्ड व प्रबंधक विवरण</h3>
+        <button type="button" class="btn btn-outline btn-sm" data-close="hoAllPasswordsModal">बंद करें</button>
+      </div>
+      <div id="hoAllPwdBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastMsg"></div>
+
+  <script src="config.js"></script>
+  <script src="parser.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
