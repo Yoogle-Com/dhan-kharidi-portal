@@ -551,6 +551,52 @@ const ReportParser = (() => {
       /वर्तमान में उपलब्ध/
     ]);
 
+    // Cross-verify Section 9 Row 2 (उपयोग हुए) using Row 1 (प्राप्त) - Row 4 (उपलब्ध) - Row 3 (प्रेषित)
+    // This guarantees पुराना vs पी.डी.एस is NEVER swapped even when one of them is 0!
+    if (result.table9.length === 4) {
+      const r1 = result.table9[0];
+      const r2 = result.table9[1];
+      const r3 = result.table9[2];
+      const r4 = result.table9[3];
+
+      const expectedUsedOld = Math.max(0, r1[5] - r4[5] - r3[5]);
+      const expectedUsedPds = Math.max(0, r1[9] - r4[9] - r3[9]);
+      const expectedNewUsed = Math.max(0, r1[4] - r4[4] - r3[4]);
+
+      if (expectedUsedOld + expectedUsedPds > 0) {
+        r2[5] = expectedUsedOld;
+        r2[9] = expectedUsedPds;
+      }
+      if (expectedNewUsed > 0 && r2[4] === 0) {
+        r2[3] = expectedNewUsed;
+        r2[4] = expectedNewUsed;
+      }
+
+      // Sync Section 10 Row 1 & Row 3 पुराना vs पी.डी.एस if they match Section 9 Row 2 total
+      [0, 2].forEach((idx10) => {
+        const row10 = result.table10[idx10];
+        if (!row10) return;
+        if (row10[11] === r2[11] && expectedUsedOld + expectedUsedPds > 0) {
+          row10[5] = expectedUsedOld;
+          row10[9] = expectedUsedPds;
+        }
+      });
+    }
+
+    // Ensure Table 1 Yog & Row 5 Available Stock are mathematically consistent
+    for (let r = 0; r < 4; r++) {
+      if (result.table1[r]) {
+        const s = result.table1[r][0] + result.table1[r][1] + result.table1[r][2];
+        result.table1[r][3] = Number(s.toFixed(2));
+      }
+    }
+    if (result.table1.length === 5) {
+      for (let c = 0; c < 4; c++) {
+        const av = result.table1[0][c] - (result.table1[1][c] + result.table1[2][c] + result.table1[3][c]);
+        result.table1[4][c] = Number(av.toFixed(2));
+      }
+    }
+
     return result;
   }
 
