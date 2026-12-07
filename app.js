@@ -1179,8 +1179,8 @@
     return s;
   }
 
-  function exportBranchExcel() {
-    if (typeof XLSX === "undefined") {
+  async function exportBranchExcel() {
+    if (typeof ExcelJS === "undefined") {
       alert("Excel लाइब्रेरी लोड नहीं हुई है। कृपया इंटरनेट कनेक्शन जाँचें।");
       return;
     }
@@ -1188,185 +1188,274 @@
     const branch = session.branch;
     const date = document.getElementById("dashboardDate").value || getTodayISO();
     const records = currentDashboardRecords;
-    const fCell = (formula) => ({ t: "n", f: formula });
+    const pacsCount = branch.pacsList.length;
 
-    // Row 1 & 2: Titles
-    const row1 = ["जिला सहकारी केन्द्रीय बैंक मर्या. रायपुर — समर्थन मूल्य पर धान खरीदी वर्ष 2026-27 की जानकारी"];
-    const row2 = [`शाखा: ${branch.name}`, "", "", "", "", "", `दिनांक: ${formatDateDisplay(date)}`];
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Branch_Report", {
+      pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+    });
 
-    // Row 3: Group Headers (55 columns: indices 0..54)
-    const row3 = new Array(55).fill("");
-    row3[0] = "क्र.";
-    row3[1] = "धान खरीदी केन्द्र";
-    row3[2] = "धान खरीदी";
-    row3[8] = "लिंकिंग वसूली";
-    row3[9] = "परिवहन मिलर्स को";
-    row3[14] = "परिवहन विपणन संघ को";
-    row3[19] = "परिवहन शेष";
-    row3[25] = "बारदाना प्राप्त";
-    row3[32] = "बारदाना शेष";
-    row3[39] = "नया बारदाना वापसी";
-    row3[40] = "कुल लिंकिंग";
-    row3[44] = "राशि प्राप्त";
-    row3[47] = "रकबा समर्पण";
-    row3[49] = "कुल पंजीकृत";
-    row3[51] = "गतवर्ष कुल पंजीकृत";
-    row3[53] = "KCC ISS PORTAL ENTRY";
+    const thinBorder = {
+      top: { style: "thin", color: { argb: "FF000000" } },
+      left: { style: "thin", color: { argb: "FF000000" } },
+      bottom: { style: "thin", color: { argb: "FF000000" } },
+      right: { style: "thin", color: { argb: "FF000000" } }
+    };
+    const headerFont = { name: "Calibri", size: 10, bold: true };
+    const dataFont = { name: "Calibri", size: 10 };
+    const totalFont = { name: "Calibri", size: 10, bold: true };
+    const headerFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+    const yellowFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } };
+    const totalFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } };
 
-    // Row 4: Sub-headers
-    const row4 = [
-      "क्र.", "धान खरीदी केन्द्र",
-      "सदस्य", "मोटा", "पतला", "सरना", "योग", "राशि",
-      "लिंकिंग वसूली",
-      "मोटा", "पतला", "सरना", "योग", "राशि",
-      "मोटा", "पतला", "सरना", "योग", "राशि",
-      "मोटा", "पतला", "सरना", "योग", "राशि", "SHORTAGE CAL.",
-      "नया", "मिलर", "प्लास्टीक", "किसान", "समिति पी.डी.एस", "संग्रहण पीडीएस", "योग",
-      "नया", "मिलर", "प्लास्टीक", "किसान", "पी.डी.एस", "संग्रहण पीडीएस", "योग",
-      "नया बारदाना वापसी",
-      "सदस्य", "आवास/म./दीर्घ/पूर्व", "विपणन राशि", "योग",
-      "प्रासंगिक व्यय", "प्रशासनिक (सुरक्षा व्यय)", "योग",
-      "संख्या", "रकबा",
-      "कृषक", "रकबा",
-      "कृषक", "रकबा",
-      "संख्या", "राशि"
-    ];
+    // Helper to style a range of rows
+    const styleBlockHeader = (rGroup, rSub, rNum, maxCol, merges) => {
+      merges.forEach(([r1, c1, r2, c2]) => ws.mergeCells(r1, c1, r2, c2));
+      [rGroup, rSub, rNum].forEach((r) => {
+        const row = ws.getRow(r);
+        row.height = r === rSub ? 28 : 20;
+        for (let c = 1; c <= maxCol; c++) {
+          const cell = row.getCell(c);
+          cell.font = headerFont;
+          cell.border = thinBorder;
+          cell.fill = headerFill;
+          cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+        }
+      });
+    };
 
-    // Row 5: Column numbers 1..55
-    const row5 = Array.from({ length: 55 }, (_, i) => i + 1);
+    const styleDataRow = (rowIdx, maxCol, decCols, isTotal = false) => {
+      const row = ws.getRow(rowIdx);
+      row.height = 19;
+      for (let c = 1; c <= maxCol; c++) {
+        const cell = row.getCell(c);
+        cell.font = isTotal ? totalFont : dataFont;
+        cell.border = thinBorder;
+        if (isTotal) {
+          cell.fill = totalFill;
+          cell.alignment = { horizontal: c <= 2 ? "center" : "right", vertical: "middle" };
+        } else {
+          if (c === 1) cell.fill = yellowFill;
+          cell.alignment = { horizontal: c === 1 ? "center" : c === 2 ? "left" : "right", vertical: "middle" };
+        }
+        if (c > 2) {
+          cell.numFmt = decCols.includes(c) ? "0.00" : "0";
+        }
+      }
+    };
 
-    const aoa = [row1, row2, row3, row4, row5];
-    const startDataRow = 6; // 1-based Excel row index
+    // Main Title (Rows 1-2)
+    ws.mergeCells(1, 1, 1, 15);
+    ws.getCell(1, 1).value = "जिला सहकारी केन्द्रीय बैंक मर्या. रायपुर";
+    ws.getCell(1, 1).font = { name: "Calibri", size: 13, bold: true };
+    ws.getCell(1, 1).alignment = { horizontal: "center", vertical: "middle" };
 
+    ws.mergeCells(2, 1, 2, 15);
+    ws.getCell(2, 1).value = "समर्थन मूल्य पर धान खरीदी वर्ष 2026-27 की जानकारी";
+    ws.getCell(2, 1).font = { name: "Calibri", size: 12, bold: true };
+    ws.getCell(2, 1).alignment = { horizontal: "center", vertical: "middle" };
+
+    ws.getCell(3, 1).value = `शाखा: ${branch.name}`;
+    ws.getCell(3, 1).font = headerFont;
+    ws.mergeCells(3, 1, 3, 4);
+    ws.getCell(3, 11).value = `दिनांक: ${formatDateDisplay(date)}`;
+    ws.getCell(3, 11).font = headerFont;
+    ws.mergeCells(3, 11, 3, 15);
+
+    // ================= BLOCK 1: Cols 1-14 =================
+    let curRow = 4;
+    const b1G = curRow, b1S = curRow + 1, b1N = curRow + 2;
+    ws.getRow(b1G).values = ["क्र.", "धान खरीदी केन्द्र", "धान खरीदी", "", "", "", "", "", "लिंकिंग वसूली", "परिवहन मिलर्स को", "", "", "", ""];
+    ws.getRow(b1S).values = ["", "", "सदस्य", "मोटा", "पतला", "सरना", "योग", "राशि", "", "मोटा", "पतला", "सरना", "योग", "राशि"];
+    ws.getRow(b1N).values = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+    styleBlockHeader(b1G, b1S, b1N, 14, [
+      [b1G, 1, b1S, 1], [b1G, 2, b1S, 2],
+      [b1G, 3, b1G, 8], [b1G, 9, b1S, 9], [b1G, 10, b1G, 14]
+    ]);
+
+    const b1Start = b1N + 1;
     branch.pacsList.forEach((p, idx) => {
-      const r = startDataRow + idx; // 1-based Excel row
+      const r = b1Start + idx;
       const rec = records[p.id];
+      const t1 = (rec && rec.table1) || [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+      const fin = (rec && rec.fin) || {};
+      const ext = (rec && rec.extra) || {};
+
+      ws.getRow(r).values = [
+        idx + 1, p.name,
+        numVal(fin.benefitedFarmers),
+        numVal(t1[0][0]), numVal(t1[0][1]), numVal(t1[0][2]), { formula: `D${r}+E${r}+F${r}` },
+        numVal(fin.totalPurchaseAmount), numVal(fin.totalLoanRecoveryAB),
+        numVal(t1[1][0]), numVal(t1[1][1]), numVal(t1[1][2]), { formula: `J${r}+K${r}+L${r}` },
+        numVal(ext.millerTransAmt)
+      ];
+      styleDataRow(r, 14, [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    });
+    const b1End = b1Start + pacsCount - 1;
+    const b1Tot = b1End + 1;
+    const b1TotVals = ["", "योग :-"];
+    for (let c = 3; c <= 14; c++) {
+      const cl = colIdxToLetter(c - 1);
+      b1TotVals.push({ formula: `SUM(${cl}${b1Start}:${cl}${b1End})` });
+    }
+    ws.getRow(b1Tot).values = b1TotVals;
+    styleDataRow(b1Tot, 14, [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], true);
+
+    // ================= BLOCK 2: Cols 15-25 (placed right below Block 1!) =================
+    const b2G = b1Tot + 1, b2S = b2G + 1, b2N = b2G + 2;
+    ws.getRow(b2G).values = ["क्र.", "धान खरीदी केन्द्र", "परिवहन विपणन संघ को", "", "", "", "", "परिवहन शेष", "", "", "", "", "", ""];
+    ws.getRow(b2S).values = ["", "", "मोटा", "पतला", "सरना", "योग", "राशि", "मोटा", "पतला", "सरना", "योग", "राशि", "SHORTAGE CAL."];
+    ws.getRow(b2N).values = ["", "", 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
+    styleBlockHeader(b2G, b2S, b2N, 13, [
+      [b2G, 1, b2S, 1], [b2G, 2, b2S, 2],
+      [b2G, 3, b2G, 7], [b2G, 8, b2G, 13]
+    ]);
+
+    const b2Start = b2N + 1;
+    branch.pacsList.forEach((p, idx) => {
+      const r = b2Start + idx;
+      const r1 = b1Start + idx; // corresponding row in Block 1
+      const rec = records[p.id];
+      const t1 = (rec && rec.table1) || [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+      const ext = (rec && rec.extra) || {};
+
+      ws.getRow(r).values = [
+        idx + 1, p.name,
+        numVal(t1[2][0]), numVal(t1[2][1]), numVal(t1[2][2]), { formula: `C${r}+D${r}+E${r}` }, numVal(ext.sanghTransAmt),
+        { formula: `D${r1}-J${r1}-C${r}` }, // शेष मोटा
+        { formula: `E${r1}-K${r1}-D${r}` }, // शेष पतला
+        { formula: `F${r1}-L${r1}-E${r}` }, // शेष सरना
+        { formula: `G${r1}-M${r1}-F${r}` }, // शेष योग = कुल खरीदी - कुल परिवहन
+        { formula: `H${r1}-N${r1}-G${r}` }, // शेष राशि
+        numVal(ext.shortageCal)
+      ];
+      styleDataRow(r, 13, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+    });
+    const b2End = b2Start + pacsCount - 1;
+    const b2Tot = b2End + 1;
+    const b2TotVals = ["", "योग :-"];
+    for (let c = 3; c <= 13; c++) {
+      const cl = colIdxToLetter(c - 1);
+      b2TotVals.push({ formula: `SUM(${cl}${b2Start}:${cl}${b2End})` });
+    }
+    ws.getRow(b2Tot).values = b2TotVals;
+    styleDataRow(b2Tot, 13, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], true);
+
+    // ================= BLOCK 3: Cols 26-40 (Bardana) =================
+    const b3G = b2Tot + 2, b3S = b3G + 1, b3N = b3G + 2;
+    ws.getRow(b3G).values = ["क्र.", "धान खरीदी केन्द्र", "बारदाना प्राप्त", "", "", "", "", "", "", "बारदाना शेष", "", "", "", "", "", "", "नया बारदाना वापसी"];
+    ws.getRow(b3S).values = ["", "", "नया", "मिलर", "प्लास्टीक", "किसान", "समिति पी.डी.एस", "संग्रहण पीडीएस", "योग", "नया", "मिलर", "प्लास्टीक", "किसान", "पी.डी.एस", "संग्रहण पीडीएस", "योग", ""];
+    ws.getRow(b3N).values = ["", "", 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40];
+    styleBlockHeader(b3G, b3S, b3N, 17, [
+      [b3G, 1, b3S, 1], [b3G, 2, b3S, 2],
+      [b3G, 3, b3G, 9], [b3G, 10, b3G, 16], [b3G, 17, b3S, 17]
+    ]);
+
+    const b3Start = b3N + 1;
+    branch.pacsList.forEach((p, idx) => {
+      const r = b3Start + idx;
+      const rec = records[p.id];
+      const t9 = (rec && rec.table9) || [[],[],[],[]];
+      const bP = t9[0] || [], bPr = t9[2] || [], bS = t9[3] || [];
+
+      ws.getRow(r).values = [
+        idx + 1, p.name,
+        numVal(bP[4]), numVal(bP[5]) + numVal(bP[6]), numVal(bP[10]), numVal(bP[8]), numVal(bP[7]) + numVal(bP[9]), 0, { formula: `SUM(C${r}:H${r})` },
+        numVal(bS[4]), numVal(bS[5]) + numVal(bS[6]), numVal(bS[10]), numVal(bS[8]), numVal(bS[7]) + numVal(bS[9]), 0, { formula: `SUM(J${r}:O${r})` },
+        numVal(bPr[4])
+      ];
+      styleDataRow(r, 17, []);
+    });
+    const b3End = b3Start + pacsCount - 1;
+    const b3Tot = b3End + 1;
+    const b3TotVals = ["", "योग :-"];
+    for (let c = 3; c <= 17; c++) {
+      const cl = colIdxToLetter(c - 1);
+      b3TotVals.push({ formula: `SUM(${cl}${b3Start}:${cl}${b3End})` });
+    }
+    ws.getRow(b3Tot).values = b3TotVals;
+    styleDataRow(b3Tot, 17, [], true);
+
+    // ================= BLOCK 4: Cols 41-55 (Linking, Expenses, Rakba, KCC ISS) =================
+    const b4G = b3Tot + 2, b4S = b4G + 1, b4N = b4G + 2;
+    ws.getRow(b4G).values = ["क्र.", "धान खरीदी केन्द्र", "कुल लिंकिंग", "", "", "", "राशि प्राप्त", "", "", "रकबा समर्पण", "", "कुल पंजीकृत", "", "गतवर्ष कुल पंजीकृत", "", "KCC ISS PORTAL ENTRY", ""];
+    ws.getRow(b4S).values = ["", "", "सदस्य", "आवास/म./दीर्घ/पूर्व", "विपणन राशि", "योग", "प्रासंगिक व्यय", "प्रशासनिक (सुरक्षा व्यय)", "योग", "संख्या", "रकबा", "कृषक", "रकबा", "कृषक", "रकबा", "संख्या", "राशि"];
+    ws.getRow(b4N).values = ["", "", 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55];
+    styleBlockHeader(b4G, b4S, b4N, 17, [
+      [b4G, 1, b4S, 1], [b4G, 2, b4S, 2],
+      [b4G, 3, b4G, 6], [b4G, 7, b4G, 9], [b4G, 10, b4G, 11],
+      [b4G, 12, b4G, 13], [b4G, 14, b4G, 15], [b4G, 16, b4G, 17]
+    ]);
+
+    const b4Start = b4N + 1;
+    branch.pacsList.forEach((p, idx) => {
+      const r = b4Start + idx;
+      const rec = records[p.id];
+      const fin = (rec && rec.fin) || {};
+      const ext = (rec && rec.extra) || {};
       const pacsExp = currentBranchExpenses[p.id] || { security: [], contingent: [] };
       const secTotal = sumExpenses(pacsExp.security);
       const contTotal = sumExpenses(pacsExp.contingent);
 
-      const t1 = (rec && rec.table1) || [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
-      const fin = (rec && rec.fin) || {};
-      const t9 = (rec && rec.table9) || [[],[],[],[]];
-      const ext = (rec && rec.extra) || {};
-
-      const bPrapt = t9[0] || [];
-      const bPreshit = t9[2] || [];
-      const bShesh = t9[3] || [];
-
-      aoa.push([
-        idx + 1,
-        p.name,
-        numVal(fin.benefitedFarmers),
-        numVal(t1[0][0]),
-        numVal(t1[0][1]),
-        numVal(t1[0][2]),
-        fCell(`D${r}+E${r}+F${r}`),                       // 7: खरीदी योग
-        numVal(fin.totalPurchaseAmount),
-        numVal(fin.totalLoanRecoveryAB),
-        numVal(t1[1][0]),
-        numVal(t1[1][1]),
-        numVal(t1[1][2]),
-        fCell(`J${r}+K${r}+L${r}`),                       // 13: मिलर्स योग
-        numVal(ext.millerTransAmt),
-        numVal(t1[2][0]),
-        numVal(t1[2][1]),
-        numVal(t1[2][2]),
-        fCell(`O${r}+P${r}+Q${r}`),                       // 18: संघ योग
-        numVal(ext.sanghTransAmt),
-        fCell(`D${r}-J${r}-O${r}`),                       // 20: परिवहन शेष मोटा
-        fCell(`E${r}-K${r}-P${r}`),                       // 21: परिवहन शेष पतला
-        fCell(`F${r}-L${r}-Q${r}`),                       // 22: परिवहन शेष सरना
-        fCell(`G${r}-M${r}-R${r}`),                       // 23: परिवहन शेष योग = कुल खरीदी - कुल परिवहन
-        fCell(`H${r}-N${r}-S${r}`),                       // 24: परिवहन शेष राशि
-        numVal(ext.shortageCal),                          // 25: SHORTAGE CAL.
-        numVal(bPrapt[4]),                                // 26: बारदाना प्राप्त नया
-        numVal(bPrapt[5]) + numVal(bPrapt[6]),            // 27: मिलर
-        numVal(bPrapt[10]),                               // 28: प्लास्टीक
-        numVal(bPrapt[8]),                                // 29: किसान
-        numVal(bPrapt[7]) + numVal(bPrapt[9]),            // 30: समिति पी.डी.एस
-        0,                                                // 31: संग्रहण पीडीएस
-        fCell(`SUM(Z${r}:AE${r})`),                       // 32: बारदाना प्राप्त योग
-        numVal(bShesh[4]),                                // 33: बारदाना शेष नया
-        numVal(bShesh[5]) + numVal(bShesh[6]),            // 34: मिलर
-        numVal(bShesh[10]),                               // 35: प्लास्टीक
-        numVal(bShesh[8]),                                // 36: किसान
-        numVal(bShesh[7]) + numVal(bShesh[9]),            // 37: पी.डी.एस
-        0,                                                // 38: संग्रहण पीडीएस
-        fCell(`SUM(AG${r}:AL${r})`),                      // 39: बारदाना शेष योग
-        numVal(bPreshit[4]),                              // 40: नया बारदाना वापसी
-        numVal(fin.societyLoanRecoveryA),                 // 41: कुल लिंकिंग सदस्य
-        numVal(fin.bankLoanRecoveryB),                    // 42: आवास/म./दीर्घ
-        0,                                                // 43: विपणन राशि
-        fCell(`SUM(AO${r}:AQ${r})`),                      // 44: कुल लिंकिंग योग
-        contTotal,                                        // 45: प्रासंगिक व्यय
-        secTotal,                                         // 46: प्रशासनिक (सुरक्षा व्यय)
-        fCell(`AS${r}+AT${r}`),                           // 47: राशि प्राप्त योग
-        numVal(ext.rakbaSamarpanCount),                   // 48: रकबा समर्पण संख्या
-        numVal(ext.rakbaSamarpanArea),                    // 49: रकबा समर्पण रकबा
-        numVal(ext.totalRegFarmers),                      // 50: कुल पंजीकृत कृषक
-        numVal(ext.totalRegArea),                         // 51: कुल पंजीकृत रकबा
-        numVal(ext.lastYearRegFarmers),                   // 52: गतवर्ष कुल पंजीकृत कृषक
-        numVal(ext.lastYearRegArea),                      // 53: गतवर्ष कुल पंजीकृत रकबा
-        numVal(ext.kccIssCount),                          // 54: KCC ISS संख्या
-        numVal(ext.kccIssAmount)                          // 55: KCC ISS राशि
-      ]);
+      ws.getRow(r).values = [
+        idx + 1, p.name,
+        numVal(fin.societyLoanRecoveryA), numVal(fin.bankLoanRecoveryB), 0, { formula: `SUM(C${r}:E${r})` },
+        contTotal, secTotal, { formula: `G${r}+H${r}` },
+        numVal(ext.rakbaSamarpanCount), numVal(ext.rakbaSamarpanArea),
+        numVal(ext.totalRegFarmers), numVal(ext.totalRegArea),
+        numVal(ext.lastYearRegFarmers), numVal(ext.lastYearRegArea),
+        numVal(ext.kccIssCount), numVal(ext.kccIssAmount)
+      ];
+      styleDataRow(r, 17, [3, 4, 5, 6, 7, 8, 9, 11, 13, 15, 17]);
     });
-
-    // Total Row ("योग :-") with live =SUM() formulas for columns 3..55
-    const endDataRow = startDataRow + branch.pacsList.length - 1;
-    const totalRow = ["", "योग :-"];
-    for (let c = 2; c < 55; c++) {
-      const colLet = colIdxToLetter(c);
-      totalRow.push(fCell(`SUM(${colLet}${startDataRow}:${colLet}${endDataRow})`));
+    const b4End = b4Start + pacsCount - 1;
+    const b4Tot = b4End + 1;
+    const b4TotVals = ["", "योग :-"];
+    for (let c = 3; c <= 17; c++) {
+      const cl = colIdxToLetter(c - 1);
+      b4TotVals.push({ formula: `SUM(${cl}${b4Start}:${cl}${b4End})` });
     }
-    aoa.push(totalRow);
+    ws.getRow(b4Tot).values = b4TotVals;
+    styleDataRow(b4Tot, 17, [3, 4, 5, 6, 7, 8, 9, 11, 13, 15, 17], true);
 
-    const wb = XLSX.utils.book_new();
-    const ws1 = XLSX.utils.aoa_to_sheet(aoa);
+    // Signature Footer (just like PDF!)
+    const sigRow = b4Tot + 3;
+    ws.getCell(sigRow, 2).value = `पर्यवेक्षक\nशाखा ${branch.name}`;
+    ws.getCell(sigRow, 2).font = headerFont;
+    ws.getCell(sigRow, 13).value = `शाखा प्रबंधक\nशाखा ${branch.name}`;
+    ws.getCell(sigRow, 13).font = headerFont;
 
-    // Merged group headers
-    ws1["!merges"] = [
-      { s: { r: 0, c: 0 }, e: { r: 0, c: 24 } },
-      { s: { r: 2, c: 2 }, e: { r: 2, c: 7 } },   // धान खरीदी
-      { s: { r: 2, c: 9 }, e: { r: 2, c: 13 } },  // परिवहन मिलर्स को
-      { s: { r: 2, c: 14 }, e: { r: 2, c: 18 } }, // परिवहन विपणन संघ को
-      { s: { r: 2, c: 19 }, e: { r: 2, c: 24 } }, // परिवहन शेष
-      { s: { r: 2, c: 25 }, e: { r: 2, c: 31 } }, // बारदाना प्राप्त
-      { s: { r: 2, c: 32 }, e: { r: 2, c: 38 } }, // बारदाना शेष
-      { s: { r: 2, c: 40 }, e: { r: 2, c: 43 } }, // कुल लिंकिंग
-      { s: { r: 2, c: 44 }, e: { r: 2, c: 46 } }, // राशि प्राप्त
-      { s: { r: 2, c: 47 }, e: { r: 2, c: 48 } }, // रकबा समर्पण
-      { s: { r: 2, c: 49 }, e: { r: 2, c: 50 } }, // कुल पंजीकृत
-      { s: { r: 2, c: 51 }, e: { r: 2, c: 52 } }, // गतवर्ष कुल पंजीकृत
-      { s: { r: 2, c: 53 }, e: { r: 2, c: 54 } }  // KCC ISS
-    ];
-
-    ws1["!cols"] = Array.from({ length: 55 }, (_, i) => ({
-      wch: i === 0 ? 5 : i === 1 ? 18 : 13
+    // Column Widths
+    ws.columns = Array.from({ length: 17 }, (_, i) => ({
+      width: i === 0 ? 5 : i === 1 ? 18 : 13
     }));
 
-    XLSX.utils.book_append_sheet(wb, ws1, "Branch_Master_Format");
-
-    const bardanaRows = [
-      ["समिति का नाम", "सेक्शन", "विवरण", "कॉलम1", "कॉलम2", "25-26", "26-27", "कुल बारदाने", "मिलर पुराना", "मिलर एक भर्ती", "सोसायटी", "किसान से", "PDS", "अन्य", "योग"]
-    ];
+    // Sheet 2: Bardana 9 & 10 Details
+    const ws2 = wb.addWorksheet("Bardana_Details");
+    ws2.addRow(["समिति का नाम", "सेक्शन", "विवरण", "कॉलम1", "कॉलम2", "25-26", "26-27", "कुल बारदाने", "मिलर पुराना", "मिलर एक भर्ती", "सोसायटी", "किसान से", "PDS", "अन्य", "योग"]);
+    ws2.getRow(1).eachCell((c) => { c.font = headerFont; c.border = thinBorder; c.fill = headerFill; });
     branch.pacsList.forEach((p) => {
       const rec = records[p.id];
       if (!rec) return;
       (rec.table9 || []).forEach((r, i) => {
-        bardanaRows.push([p.name, "9. कुल बारदाना", TABLE9_ROWS[i] || "", ...r]);
+        const row = ws2.addRow([p.name, "9. कुल बारदाना", TABLE9_ROWS[i] || "", ...r]);
+        row.eachCell((c) => { c.border = thinBorder; });
       });
       (rec.table10 || []).forEach((r, i) => {
-        bardanaRows.push([p.name, "10. खरीदी उपयोग", TABLE10_ROWS[i] || "", ...r]);
+        const row = ws2.addRow([p.name, "10. खरीदी उपयोग", TABLE10_ROWS[i] || "", ...r]);
+        row.eachCell((c) => { c.border = thinBorder; });
       });
     });
-    const ws2 = XLSX.utils.aoa_to_sheet(bardanaRows);
-    XLSX.utils.book_append_sheet(wb, ws2, "Bardana_Details");
 
-    const fileName = `Dhan_Kharidi_${branch.name}_${date}.xlsx`;
-    XLSX.writeFile(wb, fileName);
-    showToast(`55-कॉलम Excel डाउनलोड हो गया: ${fileName}`);
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Dhan_Kharidi_${branch.name}_${date}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`प्रोफेशनल Excel डाउनलोड हो गया: Dhan_Kharidi_${branch.name}_${date}.xlsx`);
   }
 
   function updateBranchManagerPill() {
