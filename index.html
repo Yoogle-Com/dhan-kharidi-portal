@@ -295,6 +295,60 @@
           </div>
         </div>
 
+        <!-- Extra Fields for 55-Column Branch Excel Format -->
+        <div class="card">
+          <div class="section-title">
+            <span>11. रकबा समर्पण, कुल पंजीकृत कृषक, गतवर्ष पंजीकृत एवं KCC ISS पोर्टल एंट्री</span>
+            <span style="font-size:12.5px; color:var(--text-muted);">(ब्रांच की 55-कॉलम मास्टर Excel शीट के लिए)</span>
+          </div>
+          <div class="fin-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+            <div class="form-group" style="margin:0;">
+              <label for="ext_rakbaSamarpanCount">रकबा समर्पण - संख्या</label>
+              <input type="number" step="1" id="ext_rakbaSamarpanCount" class="num-input ext-input" value="0" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ext_rakbaSamarpanArea">रकबा समर्पण - रकबा</label>
+              <input type="number" step="0.01" id="ext_rakbaSamarpanArea" class="num-input ext-input" value="0.00" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ext_totalRegFarmers">कुल पंजीकृत - कृषक</label>
+              <input type="number" step="1" id="ext_totalRegFarmers" class="num-input ext-input" value="0" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ext_totalRegArea">कुल पंजीकृत - रकबा</label>
+              <input type="number" step="0.01" id="ext_totalRegArea" class="num-input ext-input" value="0.00" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ext_lastYearRegFarmers">गतवर्ष कुल पंजीकृत - कृषक</label>
+              <input type="number" step="1" id="ext_lastYearRegFarmers" class="num-input ext-input" value="0" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ext_lastYearRegArea">गतवर्ष कुल पंजीकृत - रकबा</label>
+              <input type="number" step="0.01" id="ext_lastYearRegArea" class="num-input ext-input" value="0.00" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ext_kccIssCount">KCC ISS PORTAL ENTRY - संख्या</label>
+              <input type="number" step="1" id="ext_kccIssCount" class="num-input ext-input" value="0" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ext_kccIssAmount">KCC ISS PORTAL ENTRY - राशि (₹)</label>
+              <input type="number" step="0.01" id="ext_kccIssAmount" class="num-input ext-input" value="0.00" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ext_millerTransAmt">परिवहन मिलर्स को - राशि (₹)</label>
+              <input type="number" step="0.01" id="ext_millerTransAmt" class="num-input ext-input" value="0.00" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ext_sanghTransAmt">परिवहन विपणन संघ को - राशि (₹)</label>
+              <input type="number" step="0.01" id="ext_sanghTransAmt" class="num-input ext-input" value="0.00" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ext_shortageCal">SHORTAGE CAL.</label>
+              <input type="number" step="0.01" id="ext_shortageCal" class="num-input ext-input" value="0.00" />
+            </div>
+          </div>
+        </div>
+
         <!-- Save & Reset Bar -->
         <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
           <button type="button" class="btn btn-outline" id="clearFormBtn">फॉर्म खाली करें</button>
