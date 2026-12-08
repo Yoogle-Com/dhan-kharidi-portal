@@ -295,7 +295,11 @@ const PORTAL_CONFIG = {
         { id: "kharora_146", name: "मांठ", password: "pacs@146" },
         { id: "kharora_147", name: "अडसेना", password: "pacs@147" },
         { id: "kharora_148", name: "गनियारी", password: "pacs@148" },
-        { id: "kharora_149", name: "असौदा", password: "pacs@149" }
+        { id: "kharora_149", name: "असौदा", password: "pacs@149" },
+        { id: "kharora_150", name: "खपरीडीह खुर्द", password: "pacs@150" },
+        { id: "kharora_151", name: "भड़हा", password: "pacs@151" },
+        { id: "kharora_152", name: "नवागांव", password: "pacs@152" },
+        { id: "kharora_153", name: "पाड़ाभाट", password: "pacs@153" }
       ]
     }
   ]
